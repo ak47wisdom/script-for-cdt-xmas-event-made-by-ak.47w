@@ -268,7 +268,7 @@ local btnAuto  = makeButton("☠ Auto-Collect: OFF", UDim2.fromOffset(8, 88), C.
 local btnAlvo  = makeButton("🎯 Target: ☃ snowmen only", UDim2.fromOffset(8, 120), C.BTN_INFO)
 local btnScan  = makeButton("🔍 Scanner (show)", UDim2.fromOffset(8, 152), C.BTN_INFO)
 local btnHop   = makeButton("🌐 Server Hop: OFF", UDim2.fromOffset(8, 184), C.BTN)
-local btnManualHop = makeButton("🔄 Trocar Servidor", UDim2.fromOffset(8, 216), Color3.fromRGB(10, 10, 10)) -- NOVO BOTÃO PRETO
+local btnManualHop = makeButton("🔄 change server", UDim2.fromOffset(8, 216), Color3.fromRGB(10, 10, 10)) -- NOVO BOTÃO PRETO
 local btnVeloc = makeButton("⚙ Speeds (show)", UDim2.fromOffset(8, 248), C.BTN)
 
 --==================== SPEEDS PANEL ====================
@@ -1169,14 +1169,14 @@ btnAuto.MouseButton1Click:Connect(function()
         if not isInVehicle() then
             -- Mostra aviso claro
             game.StarterGui:SetCore("SendNotification", {
-                Title = "⚠️ VEÍCULO NECESSÁRIO",
+                Title = "⚠️ SPAWN A VEHICLE FIRST",
                 Text = "Entre em um veículo primeiro para ativar o Auto-Collect!",
                 Duration = 5
             })
             
-            status.Text = "❌ Sem veículo!"
+            status.Text = "❌ No vehicle!!"
             status.TextColor3 = Color3.fromRGB(255, 100, 100)
-            log("⚠️ AVISO: Entre em um veículo para usar o Auto-Collect!")
+            log("⚠️ WARNING: Get into a vehicle to use Auto-Collect!")
             return -- Não ativa
         end
         
