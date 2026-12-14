@@ -1,2 +1,2 @@
 # script-for-cdt-xmas-event-made-by-ak.47w
-first script, works on car dealership tycoon on roblox, working on it. He has a function that you can scan itens and select him to farm. if i expand the script, this will be for every event on cdt
+first script. works on car dealership tycoon on roblox. I'm working on it. It has a function that allows you to scan items and select them to farm. If I expand the script, this will work for all events in the CDT where you need to collect tokens. I left the option to select because I couldn't identify the cookie, only the snowmen. It includes automatic serverhop, but it doesn't run the script; it turns into the next update if everything works out.
