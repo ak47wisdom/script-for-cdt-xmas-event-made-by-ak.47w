@@ -470,6 +470,27 @@ local function getCar()
     return nil
 end
 
+-- NOVA FUNÇÃO: Verifica se está em um veículo
+local function isInVehicle()
+    local car = getCar()
+    if car then return true end
+    
+    -- Verificação adicional
+    local char = character
+    if not char then return false end
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if humanoid and humanoid.Sit then return true end
+    
+    -- Verifica se tem VehicleSeat no personagem
+    for _, child in ipairs(char:GetChildren()) do
+        if child:IsA("VehicleSeat") or child:IsA("Seat") then
+            return true
+        end
+    end
+    
+    return false
+end
+
 local function zeroVelocities(model)
     for _, p in ipairs(model:GetDescendants()) do
         if p:IsA("BasePart") then
@@ -1141,22 +1162,44 @@ btnManualHop.MouseButton1Click:Connect(function()
     hopServer()
 end)
 
+-- MODIFICADO: Botão Auto-Collect com verificação de veículo
 btnAuto.MouseButton1Click:Connect(function()
-    autoCollect = not autoCollect
-
-    btnAuto.BackgroundColor3 = autoCollect
-        and Color3.fromRGB(174, 255, 126)
-        or Color3.fromRGB(67, 0, 0)
-
-    btnAuto.Text = "☠ Auto-Collect: " .. (autoCollect and "ON" or "OFF")
-    status.Text = autoCollect and "auto-collect active" or "idle"
-    log("auto-collect " .. (autoCollect and "ON" or "OFF"))
-
-    if autoCollect then
+    if not autoCollect then
+        -- Verifica se está em um veículo antes de ativar
+        if not isInVehicle() then
+            -- Mostra aviso claro
+            game.StarterGui:SetCore("SendNotification", {
+                Title = "⚠️ VEÍCULO NECESSÁRIO",
+                Text = "Entre em um veículo primeiro para ativar o Auto-Collect!",
+                Duration = 5
+            })
+            
+            status.Text = "❌ Sem veículo!"
+            status.TextColor3 = Color3.fromRGB(255, 100, 100)
+            log("⚠️ AVISO: Entre em um veículo para usar o Auto-Collect!")
+            return -- Não ativa
+        end
+        
+        -- Está em veículo, ativa
+        autoCollect = true
+        btnAuto.BackgroundColor3 = Color3.fromRGB(174, 255, 126)
+        btnAuto.Text = "☠ Auto-Collect: ON"
+        status.Text = "auto-collect active"
+        status.TextColor3 = Color3.new(1, 1, 1)
+        log("auto-collect ON")
+        
         local n = countTargets()
         log(("targets in map: %d (%s)"):format(n, MODE_LABELS[filtro.modo] or "?"))
         armServerhoper()
     else
+        -- Desativa
+        autoCollect = false
+        btnAuto.BackgroundColor3 = Color3.fromRGB(67, 0, 0)
+        btnAuto.Text = "☠ Auto-Collect: OFF"
+        status.Text = "idle"
+        status.TextColor3 = Color3.new(1, 1, 1)
+        log("auto-collect OFF")
+        
         serverhoper.active = false
         saveState(false)
     end
