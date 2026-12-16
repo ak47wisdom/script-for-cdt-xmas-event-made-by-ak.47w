@@ -1,14 +1,22 @@
 --=====================================================================
--- SCRIPT MADE BY a.k_47w — v1 (dark theme + MOBILE update)
+-- SCRIPT MADE BY a.k_47w — v2 (dark theme + HYBRID + WATCHER LOCK)
 --   • local auto-collect + object scanner
 --   • 🔍 SCANNER: lists what's nearby (name · parent · qty · distance)
 --     → click an item to turn it into a target, even without knowing the name
 --   • 🎯 TARGET FILTER: ☃ snowmen only | 🍪 cookies only | 🎯 both
 --   • 🌐 SERVER HOP: ON = auto-hop when serverhoper detects nothing
---                   OFF = warns "Switch server now!" instead of hopping
---   • Dark theme: near-black windows, white text, #554949 buttons
---   • MOBILE: touch dragging, scale-based positioning,
---     adaptive scanner size, bigger buttons/touch areas
+--                   OFF = stops auto-collect + warns, LOCKED until manual restart
+--   • Dark theme: near-black windows, white text
+--   • HYBRID: PC layout on wide screens, mobile layout on narrow ones
+--   • Touch + mouse dragging (Draggable deprecated workaround)
+--
+-- Usage:
+--   1. Save as "harness.lua" in your executor's workspace.
+--   2. Fill TARGET_PLACE_ID with the PlaceId of YOUR testing place.
+--   3. Enter a vehicle and turn on auto-collect.
+--   4. "🔍 Scanner": find the cookie in the list and click it.
+--   5. "🎯 Target" toggles snowmen only / cookies only / both.
+--   6. "🌐 Server Hop" toggles auto-hop / warning-only mode.
 --=====================================================================
 
 local TARGET_PLACE_ID = 0 -- <<< PlaceId of YOUR testing place (0 = no guard)
@@ -100,7 +108,7 @@ local MODE_LABELS = {
 }
 
 --==================== SERVER HOP OPTION ====================
-local serverHopEnabled = false   -- ON = hop automatically | OFF = warn only
+local serverHopEnabled = false   -- ON = hop automatically | OFF = stop + warn (locked)
 
 --==================== PERSISTENCE ====================
 local STATE_FILE = "harness_state.json"
@@ -1040,6 +1048,7 @@ end
 
 --==================== SERVERHOPER / INACTIVITY LIMIT ====================
 local autoCollect = false
+local stoppedByWatcher = false   -- NEW: watcher lock — only a manual click clears it
 
 local serverhoper = {
     active         = false,
@@ -1144,9 +1153,12 @@ task.spawn(function()
                     log("empty filter — monitoring suspended")
                 end
             elseif noTargets >= config.INACT_LIMIT or noCollect >= config.INACT_LIMIT then
+                -- WATCHER LOCK: stop everything, stays stopped until manual click
                 autoCollect = false
+                stoppedByWatcher = true          -- lock: no auto-rearm
                 serverhoper.active = false
-                btnAuto.Text = "☠ Auto-Collect: OFF"
+                serverhoper.armAt = nil
+                btnAuto.Text = "☠ Auto-Collect: OFF (stopped)"
                 btnAuto.BackgroundColor3 = Color3.fromRGB(67, 0, 0)
 
                 if serverHopEnabled then
@@ -1155,9 +1167,9 @@ task.spawn(function()
                     log(("no activity for %ds — server hopping now"):format(config.INACT_LIMIT))
                     task.spawn(hopServer)
                 else
-                    status.Text = "⚠ SWITCH SERVER NOW!"
+                    status.Text = "⚠ SWITCH SERVER NOW! — auto-collect STOPPED"
                     status.TextColor3 = Color3.fromRGB(139, 0, 0)
-                    log(("⚠ SWITCH SERVER NOW! — no activity for %ds"):format(config.INACT_LIMIT))
+                    log(("⚠ no activity for %ds — auto-collect STOPPED (hop OFF). Click Auto-Collect to resume."):format(config.INACT_LIMIT))
                 end
             end
         end
@@ -1187,10 +1199,10 @@ btnHop.MouseButton1Click:Connect(function()
     serverHopEnabled = not serverHopEnabled
     updateHopButton()
     saveState()
-    status.Text = serverHopEnabled and "server hop ON" or "server hop OFF (warn only)"
+    status.Text = serverHopEnabled and "server hop ON" or "server hop OFF (stop + warn)"
     log(serverHopEnabled
         and "server hop ON — will auto-hop when serverhoper detects nothing"
-        or "server hop OFF — will only warn 'Switch server now!'")
+        or "server hop OFF — will STOP auto-collect and warn (locked until manual restart)")
 end)
 
 btnManualHop.MouseButton1Click:Connect(function()
@@ -1202,6 +1214,12 @@ end)
 
 btnAuto.MouseButton1Click:Connect(function()
     if not autoCollect then
+        -- manual click clears the watcher lock
+        if stoppedByWatcher then
+            stoppedByWatcher = false
+            log("manual reactivation — watcher lock cleared")
+        end
+
         if not isInVehicle() then
             game.StarterGui:SetCore("SendNotification", {
                 Title = "⚠️ SPAWN A VEHICLE FIRST",
@@ -1239,8 +1257,5 @@ btnAuto.MouseButton1Click:Connect(function()
 end)
 
 --==================== INITIALIZATION ====================
-log(("script ready — %s layout (viewport %dx%d)")
+log(("script ready — %s layout (viewport %dx%d) — watcher lock active")
     :format(isMobile and "MOBILE" or "PC", vp.X, vp.Y))
-
---==================== INITIALIZATION ====================
-log("script ready — mobile UI (touch drag, adaptive layout)")
