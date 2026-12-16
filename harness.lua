@@ -1,5 +1,5 @@
 --=====================================================================
--- HARNESS ANTI-CHEAT — v33 (dark theme)
+-- SCRIPT MADE BY a.k_47w — v1 (dark theme + MOBILE update)
 --   • local auto-collect + object scanner
 --   • 🔍 SCANNER: lists what's nearby (name · parent · qty · distance)
 --     → click an item to turn it into a target, even without knowing the name
@@ -7,6 +7,8 @@
 --   • 🌐 SERVER HOP: ON = auto-hop when serverhoper detects nothing
 --                   OFF = warns "Switch server now!" instead of hopping
 --   • Dark theme: near-black windows, white text, #554949 buttons
+--   • MOBILE: touch dragging, scale-based positioning,
+--     adaptive scanner size, bigger buttons/touch areas
 --
 -- Usage:
 --   1. Save as "harness.lua" in your executor's workspace.
@@ -45,7 +47,7 @@ local C = {
     VALUE       = Color3.new(1, 1, 1),           -- slider value text (white)
     TRACK       = Color3.fromRGB(28, 28, 32),    -- slider track
     FILL        = Color3.fromRGB(150, 150, 155), -- slider fill (neutral)
-    BTN         = Color3.fromRGB(10, 10, 10),    -- #554949 — standard buttons
+    BTN         = Color3.fromRGB(10, 10, 10),    -- standard buttons
     BTN_INFO    = Color3.fromRGB(10, 10, 10),    -- scanner / target / hop buttons
     SCANWIN     = Color3.fromRGB(12, 12, 14),    -- scanner window
     SCANTITLE   = Color3.fromRGB(20, 20, 24),    -- scanner title bar
@@ -170,19 +172,52 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 10
 gui.Parent = player:WaitForChild("PlayerGui")
 
+--==================== DRAG POR TOQUE/MOUSE (MOBILE) ====================
+local function makeDraggable(frame, handle)
+    handle = handle or frame
+    local dragging, dragStart, startPos = false, nil, nil
+
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            input.Changed:Connect(function()
+                if input.UserInputType == Enum.UserInputType.MouseButton1
+                    or input.UserInputType == Enum.UserInputType.Touch then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(input)
+        if not dragging then return end
+        if input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + delta.X,
+                startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+--==================== LAYOUT (MOBILE-friendly) ====================
 local Y_BUTTONS     = 88
-local BUTTON_STEP   = 32
-local BUTTON_COUNT  = 6  -- Alterado de 5 para 6 (novo botão)
-local CLOSED_HEIGHT = Y_BUTTONS + (BUTTON_COUNT - 1) * BUTTON_STEP + 28 + 8 -- 316
-local PANEL_Y       = CLOSED_HEIGHT - 4                                      -- 312
+local BUTTON_STEP   = 40   -- mobile: bigger touch step (was 32)
+local BUTTON_HEIGHT = 34   -- mobile: bigger button height (was 28)
+local BUTTON_COUNT  = 6
+local CLOSED_HEIGHT = Y_BUTTONS + (BUTTON_COUNT - 1) * BUTTON_STEP + BUTTON_HEIGHT + 8
+local PANEL_Y       = CLOSED_HEIGHT - 4
 
 local window = Instance.new("Frame")
 window.Size = UDim2.fromOffset(300, CLOSED_HEIGHT)
-window.Position = UDim2.new(0, 20, 0.5, -CLOSED_HEIGHT / 2)
+window.Position = UDim2.new(0.02, 0, 0.5, -CLOSED_HEIGHT / 2)  -- mobile: scale-based X
 window.BackgroundColor3 = C.WINDOW
 window.BorderSizePixel = 0
 window.Active = true
-window.Draggable = true
 window.Parent = gui
 
 local title = Instance.new("TextLabel")
@@ -249,11 +284,11 @@ local function hopServer()
     task.delay(3, function() hopping = false end)
 end
 
---==================== BUTTONS ====================
-local function makeButton(text, pos, color)
+--==================== BUTTONS (bigger for touch) ====================
+local function makeButton(text, row, color)
     local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, -16, 0, 28)
-    b.Position = pos
+    b.Size = UDim2.new(1, -16, 0, BUTTON_HEIGHT)
+    b.Position = UDim2.fromOffset(8, Y_BUTTONS + (row - 1) * BUTTON_STEP)
     b.BackgroundColor3 = color or C.BTN
     b.BorderSizePixel = 0
     b.Text = text
@@ -264,12 +299,12 @@ local function makeButton(text, pos, color)
     return b
 end
 
-local btnAuto  = makeButton("☠ Auto-Collect: OFF", UDim2.fromOffset(8, 88), C.BTN)
-local btnAlvo  = makeButton("🎯 Target: ☃ snowmen only", UDim2.fromOffset(8, 120), C.BTN_INFO)
-local btnScan  = makeButton("🔍 Scanner (show)", UDim2.fromOffset(8, 152), C.BTN_INFO)
-local btnHop   = makeButton("🌐 Server Hop: OFF", UDim2.fromOffset(8, 184), C.BTN)
-local btnManualHop = makeButton("🔄 change server", UDim2.fromOffset(8, 216), Color3.fromRGB(10, 10, 10)) -- NOVO BOTÃO PRETO
-local btnVeloc = makeButton("⚙ Speeds (show)", UDim2.fromOffset(8, 248), C.BTN)
+local btnAuto      = makeButton("☠ Auto-Collect: OFF", 1, C.BTN)
+local btnAlvo      = makeButton("🎯 Target: ☃ snowmen only", 2, C.BTN_INFO)
+local btnScan      = makeButton("🔍 Scanner (show)", 3, C.BTN_INFO)
+local btnHop       = makeButton("🌐 Server Hop: OFF", 4, C.BTN)
+local btnManualHop = makeButton("🔄 change server", 5, Color3.fromRGB(10, 10, 10))
+local btnVeloc     = makeButton("⚙ Speeds (show)", 6, C.BTN)
 
 --==================== SPEEDS PANEL ====================
 local panelHeight = (#SPECS * 34) + (#SPECS * 2) + 28 + 8
@@ -470,24 +505,21 @@ local function getCar()
     return nil
 end
 
--- NOVA FUNÇÃO: Verifica se está em um veículo
 local function isInVehicle()
     local car = getCar()
     if car then return true end
-    
-    -- Verificação adicional
+
     local char = character
     if not char then return false end
     local humanoid = char:FindFirstChildOfClass("Humanoid")
     if humanoid and humanoid.Sit then return true end
-    
-    -- Verifica se tem VehicleSeat no personagem
+
     for _, child in ipairs(char:GetChildren()) do
         if child:IsA("VehicleSeat") or child:IsA("Seat") then
             return true
         end
     end
-    
+
     return false
 end
 
@@ -633,7 +665,7 @@ Workspace.DescendantRemoving:Connect(function(d)
     end
 end)
 
---==================== OBJECT SCANNER ====================
+--==================== OBJECT SCANNER (MOBILE-adaptive) ====================
 local scan = {
     radius     = 600,
     maxItems   = 40,
@@ -641,12 +673,15 @@ local scan = {
 }
 
 local scanWindow = Instance.new("Frame")
-scanWindow.Size = UDim2.fromOffset(330, 400)
-scanWindow.Position = UDim2.new(0, 336, 0.5, -200)
+local vpSize = (Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize)
+    or Vector2.new(1024, 768)
+scanWindow.Size = UDim2.fromOffset(
+    math.min(330, vpSize.X - 20),
+    math.min(400, vpSize.Y - 40))
+scanWindow.Position = UDim2.new(0.5, 0, 0.5, -scanWindow.Size.Y.Offset / 2)  -- mobile: centered
 scanWindow.BackgroundColor3 = C.SCANWIN
 scanWindow.BorderSizePixel = 0
 scanWindow.Active = true
-scanWindow.Draggable = true
 scanWindow.Visible = false
 scanWindow.Parent = gui
 
@@ -659,6 +694,10 @@ scanTitle.TextXAlignment = Enum.TextXAlignment.Left
 scanTitle.Font = Enum.Font.GothamBold
 scanTitle.TextSize = 13
 scanTitle.Parent = scanWindow
+
+-- mobile: touch drag for main window (via title bar) and scanner (via title bar)
+makeDraggable(window, title)
+makeDraggable(scanWindow, scanTitle)
 
 local scanHint = Instance.new("TextLabel")
 scanHint.Size = UDim2.new(1, -8, 0, 16)
@@ -1109,6 +1148,7 @@ task.spawn(function()
                 autoCollect = false
                 serverhoper.active = false
                 btnAuto.Text = "☠ Auto-Collect: OFF"
+                btnAuto.BackgroundColor3 = Color3.fromRGB(67, 0, 0)
 
                 if serverHopEnabled then
                     status.Text = "serverhoper: HOPPING SERVER..."
@@ -1154,7 +1194,6 @@ btnHop.MouseButton1Click:Connect(function()
         or "server hop OFF — will only warn 'Switch server now!'")
 end)
 
--- NOVO: Botão manual de trocar servidor
 btnManualHop.MouseButton1Click:Connect(function()
     status.Text = "Trocando servidor..."
     status.TextColor3 = Color3.fromRGB(160, 255, 124)
@@ -1162,48 +1201,43 @@ btnManualHop.MouseButton1Click:Connect(function()
     hopServer()
 end)
 
--- MODIFICADO: Botão Auto-Collect com verificação de veículo
 btnAuto.MouseButton1Click:Connect(function()
     if not autoCollect then
-        -- Verifica se está em um veículo antes de ativar
         if not isInVehicle() then
-            -- Mostra aviso claro
             game.StarterGui:SetCore("SendNotification", {
                 Title = "⚠️ SPAWN A VEHICLE FIRST",
                 Text = "Entre em um veículo primeiro para ativar o Auto-Collect!",
                 Duration = 5
             })
-            
+
             status.Text = "❌ No vehicle!!"
             status.TextColor3 = Color3.fromRGB(255, 100, 100)
             log("⚠️ WARNING: Get into a vehicle to use Auto-Collect!")
-            return -- Não ativa
+            return
         end
-        
-        -- Está em veículo, ativa
+
         autoCollect = true
         btnAuto.BackgroundColor3 = Color3.fromRGB(174, 255, 126)
         btnAuto.Text = "☠ Auto-Collect: ON"
         status.Text = "auto-collect active"
         status.TextColor3 = Color3.new(1, 1, 1)
         log("auto-collect ON")
-        
+
         local n = countTargets()
         log(("targets in map: %d (%s)"):format(n, MODE_LABELS[filtro.modo] or "?"))
         armServerhoper()
     else
-        -- Desativa
         autoCollect = false
         btnAuto.BackgroundColor3 = Color3.fromRGB(67, 0, 0)
         btnAuto.Text = "☠ Auto-Collect: OFF"
         status.Text = "idle"
         status.TextColor3 = Color3.new(1, 1, 1)
         log("auto-collect OFF")
-        
+
         serverhoper.active = false
         saveState(false)
     end
 end)
 
 --==================== INITIALIZATION ====================
-log("script ready — no server switch or resume")
+log("script ready — mobile UI (touch drag, adaptive layout)")
