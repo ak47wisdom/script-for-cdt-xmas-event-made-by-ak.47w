@@ -9,14 +9,6 @@
 --   • Dark theme: near-black windows, white text, #554949 buttons
 --   • MOBILE: touch dragging, scale-based positioning,
 --     adaptive scanner size, bigger buttons/touch areas
---
--- Usage:
---   1. Save as "harness.lua" in your executor's workspace.
---   2. Fill TARGET_PLACE_ID with the PlaceId of YOUR testing place.
---   3. Enter a vehicle and turn on auto-collect.
---   4. "🔍 Scanner": find the cookie in the list and click it.
---   5. "🎯 Target" toggles snowmen only / cookies only / both.
---   6. "🌐 Server Hop" toggles auto-hop / warning-only mode.
 --=====================================================================
 
 local TARGET_PLACE_ID = 0 -- <<< PlaceId of YOUR testing place (0 = no guard)
@@ -164,6 +156,11 @@ end
 
 loadState()
 
+--==================== SCREEN DETECTION (HYBRID) ====================
+local vp = (Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize)
+    or Vector2.new(1024, 768)
+local isMobile = vp.X < 900   -- narrow screen = mobile layout
+
 --==================== UI ====================
 local gui = Instance.new("ScreenGui")
 gui.Name = "HarnessUI"
@@ -172,7 +169,7 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 10
 gui.Parent = player:WaitForChild("PlayerGui")
 
---==================== DRAG POR TOQUE/MOUSE (MOBILE) ====================
+--==================== DRAG POR TOQUE/MOUSE ====================
 local function makeDraggable(frame, handle)
     handle = handle or frame
     local dragging, dragStart, startPos = false, nil, nil
@@ -204,17 +201,20 @@ local function makeDraggable(frame, handle)
     end)
 end
 
---==================== LAYOUT (MOBILE-friendly) ====================
+--==================== LAYOUT ====================
 local Y_BUTTONS     = 88
-local BUTTON_STEP   = 40   -- mobile: bigger touch step (was 32)
-local BUTTON_HEIGHT = 34   -- mobile: bigger button height (was 28)
+local BUTTON_STEP   = 40   -- bigger touch step (was 32)
+local BUTTON_HEIGHT = 34   -- bigger button height (was 28)
 local BUTTON_COUNT  = 6
 local CLOSED_HEIGHT = Y_BUTTONS + (BUTTON_COUNT - 1) * BUTTON_STEP + BUTTON_HEIGHT + 8
 local PANEL_Y       = CLOSED_HEIGHT - 4
 
 local window = Instance.new("Frame")
 window.Size = UDim2.fromOffset(300, CLOSED_HEIGHT)
-window.Position = UDim2.new(0.02, 0, 0.5, -CLOSED_HEIGHT / 2)  -- mobile: scale-based X
+-- HYBRID: PC = fixed 20px from left edge | mobile = 2% scale
+window.Position = isMobile
+    and UDim2.new(0.02, 0, 0.5, -CLOSED_HEIGHT / 2)
+    or  UDim2.new(0, 20, 0.5, -CLOSED_HEIGHT / 2)
 window.BackgroundColor3 = C.WINDOW
 window.BorderSizePixel = 0
 window.Active = true
@@ -284,7 +284,7 @@ local function hopServer()
     task.delay(3, function() hopping = false end)
 end
 
---==================== BUTTONS (bigger for touch) ====================
+--==================== BUTTONS ====================
 local function makeButton(text, row, color)
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(1, -16, 0, BUTTON_HEIGHT)
@@ -665,7 +665,7 @@ Workspace.DescendantRemoving:Connect(function(d)
     end
 end)
 
---==================== OBJECT SCANNER (MOBILE-adaptive) ====================
+--==================== OBJECT SCANNER (HYBRID) ====================
 local scan = {
     radius     = 600,
     maxItems   = 40,
@@ -673,12 +673,11 @@ local scan = {
 }
 
 local scanWindow = Instance.new("Frame")
-local vpSize = (Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize)
-    or Vector2.new(1024, 768)
-scanWindow.Size = UDim2.fromOffset(
-    math.min(330, vpSize.X - 20),
-    math.min(400, vpSize.Y - 40))
-scanWindow.Position = UDim2.new(0.5, 0, 0.5, -scanWindow.Size.Y.Offset / 2)  -- mobile: centered
+scanWindow.Size = UDim2.fromOffset(330, 400)
+-- HYBRID: PC = fixed 336px (right of main window) | mobile = centered
+scanWindow.Position = isMobile
+    and UDim2.new(0.5, 0, 0.5, -200)
+    or  UDim2.new(0, 336, 0.5, -200)
 scanWindow.BackgroundColor3 = C.SCANWIN
 scanWindow.BorderSizePixel = 0
 scanWindow.Active = true
@@ -695,7 +694,7 @@ scanTitle.Font = Enum.Font.GothamBold
 scanTitle.TextSize = 13
 scanTitle.Parent = scanWindow
 
--- mobile: touch drag for main window (via title bar) and scanner (via title bar)
+-- drag via title bar (touch + mouse)
 makeDraggable(window, title)
 makeDraggable(scanWindow, scanTitle)
 
@@ -1238,6 +1237,10 @@ btnAuto.MouseButton1Click:Connect(function()
         saveState(false)
     end
 end)
+
+--==================== INITIALIZATION ====================
+log(("script ready — %s layout (viewport %dx%d)")
+    :format(isMobile and "MOBILE" or "PC", vp.X, vp.Y))
 
 --==================== INITIALIZATION ====================
 log("script ready — mobile UI (touch drag, adaptive layout)")
